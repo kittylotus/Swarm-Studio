@@ -23,6 +23,10 @@ export function openExpressionHelp(): void {
         <section><h3>Choose a render method</h3><dl>
           <dt>IPAdapter · reference-guided</dt><dd>Uses the reference to guide identity while prompts direct the emotion. Choose an SDXL or SD1.5 checkpoint and matching adapter weights. Anima is incompatible with these adapters.</dd>
           <dt>Anima Ref Adapter · reference-guided</dt><dd>Uses its own Anima adapter, Qwen3 encoder and Qwen Image VAE. Install the adapter node, restart Comfy, then use Check Anima setup. Describe expression and framing; the reference supplies identity and style. Guidance 4.5 / strength 1 with APG is a starting point. Composer LoRAs load before the adapter. The first render may download adapter weights.</dd><dt>LivePortrait · facial edit</dt><dd>Edits facial geometry on the reference using each card’s <strong>Face controls</strong>. Character prompts and composer LoRAs are unused. <strong>Apply face</strong> reapplies the controls; changing a seed does not create a new face edit.</dd>
+          <dt>Anima IP-Adapter · SigLIP2</dt><dd>Uses its own Anima IP weights and SigLIP2 encoder. Choose an Anima diffusion model and use Check reference setup. Downloads are disabled in the graph; install the files first.</dd>
+          <dt>Krea 2 · Identity Edit V2</dt><dd>Restages the reference person with a V2 identity LoRA and image-grounded conditioning. Uses a reference beside the output layout. Turbo starting point: 8 steps, CFG 1, Euler/simple.</dd>
+          <dt>Krea 2 · ReID</dt><dd>Uses the ReID rank-32 LoRA and Ostris nodes with reference K/V caching. Rendering always uses 8 steps, CFG 1, Euler/simple. A face or head-and-shoulders crop gives the prompt more outfit and pose freedom.</dd>
+          <dt>Krea 2 · Reference V11</dt><dd>Uses one guide card for subject, style, pose/layout, or another installed recipe. No extra trained adapter weights. Start at 0.2 influence. The twelve-card manager and experimental V12/V13 nodes are not exposed.</dd>
           <dt>IPAdapter → LivePortrait · two passes</dt><dd>Generates a portrait with IPAdapter, then refines the generated face with the card’s facial controls. Requires both pipelines.</dd>
           <dt>Image-to-image · redraw</dt><dd>Redraws the reference at the chosen creativity level. It can retain composition and the original expression.</dd>
           <dt>Prompt only · baseline</dt><dd>Generates from the shared description and card direction without a reference. Useful for creating a neutral starting portrait.</dd>
@@ -33,7 +37,7 @@ export function openExpressionHelp(): void {
           <li><strong>Sheet PNG:</strong> all selected cards in their current order, with optional labels. Every selected card must have an image.</li>
           <li><strong>Portrait pack:</strong> individual PNGs and project JSON, plus the sheet when all selected cards are finished.</li>
           <li><strong>Card PNG:</strong> download one portrait directly from its card.</li>
-          <li><strong>API workflow:</strong> exports the first selected expression in IPAdapter, Anima Ref Adapter or LivePortrait mode. Requires Swarm image bridge nodes and is an API graph. Disable composer LoRAs for standalone IPAdapter or Anima graph export; the live Studio pipeline supports them.</li>
+          <li><strong>API workflow:</strong> exports the first selected expression with any single-pass reference method or LivePortrait. Requires Swarm image bridge nodes and is an API graph. Disable composer LoRAs for standalone reference graph export; the live Studio pipeline supports them.</li>
         </ul></section>
       </div>
       <footer><button class="primary-button" data-help-close>Got it</button></footer>`;

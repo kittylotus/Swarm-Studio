@@ -52,7 +52,7 @@ Open **Editor** in desktop navigation or **Visuals → Editor** on mobile to gen
 
 The project, reference, output images, and prior takes live in IndexedDB, separate from Studio's small localStorage library cache. Changes autosave. Imported images must be embedded data URLs; imported remote URLs are discarded. Generated outputs also appear in Studio Library.
 
-API workflow export supports one selected expression in IPAdapter, Anima Ref Adapter or LivePortrait mode. The graph uses SwarmLoadImageB64 and SwarmSaveImageWS, so it requires those installed Comfy nodes. It is an API graph, not a Comfy frontend layout. Checkpoint names are matched against the live Comfy inventory. Standalone IPAdapter workflow export rejects the composer-LoRA toggle rather than silently omitting the stack; the live Studio pipeline supports it.
+API workflow export supports one selected expression in any single-pass reference-adapter mode or LivePortrait. Anima IP-Adapter, Krea 2 Identity Edit V2, ReID and Reference V11 are available under Rendering → Reference; see [adapter setup and validation](reference-adapters.md). The graph uses SwarmLoadImageB64 and SwarmSaveImageWS, so it requires those installed Comfy nodes. It is an API graph, not a Comfy frontend layout. Checkpoint names are matched against the live Comfy inventory. Standalone IPAdapter workflow export rejects the composer-LoRA toggle rather than silently omitting the stack; the live Studio pipeline supports it.
 
 The face-edit path is deterministic: Apply face reapplies the card controls; changing a seed does not create a different LivePortrait face edit. Semireal faces generally fit its intended use better than extreme anime faces. Identity consistency remains model-dependent.
 

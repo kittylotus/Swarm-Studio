@@ -10,6 +10,7 @@ import { tagStudioRequest, newStudioMetadata, readStudioMetadata, type StudioMet
 import { resolveLoraModelName as resolveModelFileName } from '../lora/request';
 import { cloneLoraStack } from '../lora/stack';
 import { dimensionsForRatio } from '../resolution';
+import { referenceAdapters, isReferenceMethod, isKreaModel, referenceWeightChoices, referenceWorkflow } from './reference-adapters';
 import { ANIMA_INSTALL_GUIDE, animaWorkflow, isAnimaModel, nodeChoices, resolveAnimaSetup } from './anima';
 import { circleHelpIcon, openExpressionHelp } from './help';
 import { expressionFailure } from './errors';
@@ -178,7 +179,8 @@ export class ExpressionStudio {
         else this.saveTimer = window.setTimeout(write, 250);
     }
     private modelsForEngine(engine: SheetProject['engine']): SwarmModel[] {
-        return this.bridge.models().filter(model => engine === 'anima' ? isAnimaModel(model)
+        return this.bridge.models().filter(model => engine === 'anima' || engine === 'anima-ipadapter' ? isAnimaModel(model)
+            : isReferenceMethod(engine) ? isKreaModel(model)
             : !['ipadapter', 'hybrid'].includes(engine) || isAdapterModel(model));
     }
     private rememberProjectLocation(): void {
@@ -256,10 +258,10 @@ export class ExpressionStudio {
     <section class="expression-section" id="expression-settings-generate" data-settings-group="generate">
     <div class="field"><span><label for="expression-rendering-prompt">Rendering & style prompt</label></span><textarea id="expression-rendering-prompt" rows="3" data-setting="renderingPrompt" data-expand-editor ${disabled}>${esc(p.renderingPrompt)}</textarea></div>
     <details class="expression-disclosure expression-reference-settings" data-generate-disclosure="reference" ${this.generateDisclosures.has('reference') ? 'open' : ''}><summary>${referenceIcon}Reference${disclosureChevronSvg}</summary><div class="expression-reference-fields">
-    <label class="field"><span id="expression-engine-label">Render method</span><select data-setting="engine" aria-labelledby="expression-engine-label" ${disabled}>${[['ipadapter', 'IPAdapter · reference-guided'], ['anima', 'Anima Ref Adapter · reference-guided'], ['liveportrait', 'LivePortrait · facial edit'], ['hybrid', 'IPAdapter → LivePortrait · two passes'], ['img2img', 'Image-to-image · redraw'], ['text', 'Prompt only · baseline']].map(([v, label]) => `<option value="${v}" ${p.engine === v ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+    <label class="field"><span id="expression-engine-label">Render method</span><select data-setting="engine" aria-labelledby="expression-engine-label" ${disabled}>${[['ipadapter', 'IPAdapter · reference-guided'], ['anima', 'Anima Ref Adapter · reference-guided'], ...referenceAdapters.map(item => [item.id, item.label]), ['liveportrait', 'LivePortrait · facial edit'], ['hybrid', 'IPAdapter → LivePortrait · two passes'], ['img2img', 'Image-to-image · redraw'], ['text', 'Prompt only · baseline']].map(([v, label]) => `<option value="${v}" ${p.engine === v ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
     <label class="check-row" data-pipeline-part="style-toggle" ${p.engine === 'anima' || isAnimaModel(models.find(m=>m.name===p.model) ?? {name:p.model}) ? 'hidden' : ''}><input data-setting="useStylePreset" type="checkbox" ${p.useStylePreset ? 'checked' : ''} ${disabled}/>Append built-in style preset</label>
     <label class="field" data-pipeline-part="style" ${p.engine === 'anima' || isAnimaModel(models.find(m=>m.name===p.model) ?? {name:p.model}) ? 'hidden' : ''}><span id="expression-style-label">Style preset</span><select data-setting="style" aria-labelledby="expression-style-label" ${disabled}>${[['semireal', 'Semirealism'], ['realistic', 'Realistic portrait'], ['illustrated', 'Illustrated / anime']].map(([v, label]) => `<option value="${v}" ${p.style === v ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-    <div data-pipeline-part="checkpoint" ${p.engine === 'liveportrait' ? 'hidden' : ''}><label class="field"><span>${['ipadapter', 'hybrid'].includes(p.engine) ? 'SDXL / SD1.5 checkpoint' : p.engine === 'anima' ? 'Anima model' : 'Checkpoint'}</span><select data-setting="model" ${disabled}>${models.map(m => `<option value="${esc(m.name)}" ${m.name === p.model ? 'selected' : ''}>${esc(m.title || m.name)}</option>`).join('') || '<option value="">No compatible checkpoint loaded</option>'}</select></label></div><p data-pipeline-part="portrait" class="helper-copy" ${p.engine !== 'liveportrait' ? 'hidden' : ''}>Works best on detectable portrait faces. Uses the ExpressionEditor sliders in each card; character prompts and LoRAs are not used.</p>
+    <div data-pipeline-part="checkpoint" ${p.engine === 'liveportrait' ? 'hidden' : ''}><label class="field"><span>${['ipadapter', 'hybrid'].includes(p.engine) ? 'SDXL / SD1.5 checkpoint' : p.engine === 'anima' || p.engine === 'anima-ipadapter' ? 'Anima model' : isReferenceMethod(p.engine) ? 'Krea 2 model' : 'Checkpoint'}</span><select data-setting="model" ${disabled}>${models.map(m => `<option value="${esc(m.name)}" ${m.name === p.model ? 'selected' : ''}>${esc(m.title || m.name)}</option>`).join('') || '<option value="">No compatible checkpoint loaded</option>'}</select></label></div><p data-pipeline-part="portrait" class="helper-copy" ${p.engine !== 'liveportrait' ? 'hidden' : ''}>Works best on detectable portrait faces. Uses the ExpressionEditor sliders in each card; character prompts and LoRAs are not used.</p>
     <div data-pipeline-part="adapter" ${['ipadapter', 'hybrid'].includes(p.engine) ? '' : 'hidden'}><label class="field"><span>Adapter</span><select data-setting="adapter" ${disabled}>${options(adapters, p.adapter)}</select></label><div class="expression-fields">${field('Identity strength', 'weight', 0, 2, .05)}${field('Start', 'start', 0, 1, .05)}${field('End', 'end', 0, 1, .05)}</div><p class="helper-copy">Start at 0.65 strength / 0.8 end. Lower strength or end if the reference expression is overpowering the requested emotion. Anima is not compatible with these SDXL adapters.</p></div>
     <div class="anima-controls" data-pipeline-part="anima" ${p.engine === 'anima' ? '' : 'hidden'}>
       <section class="anima-setup" aria-label="Anima backend setup">
@@ -279,6 +281,21 @@ export class ExpressionStudio {
         <b>Reference controls</b>
         <div class="expression-fields">${field('Guidance', 'animaGuidance', 0, 20, .1)}${field('Adapter strength', 'animaStrength', 0, 2, .05)}${field('Guidance end', 'animaEnd', 0, 1, .05)}</div>
         <p class="helper-copy" data-anima-sampling-note></p>
+      </section>
+    </div>
+    <div class="anima-controls" data-pipeline-part="reference" ${isReferenceMethod(p.engine) ? '' : 'hidden'}>
+      <section class="anima-setup" aria-label="Reference adapter backend setup">
+        <div class="anima-setup-heading"><b data-reference-method-label>Reference adapter</b><button type="button" data-command="probe-reference" class="secondary-button" ${disabled}>Check reference setup</button></div>
+        <div class="anima-setup-report" data-reference-report role="status" aria-live="polite"></div>
+        <label class="field"><span id="expression-referenceTextEncoder-label">Reference text encoder</span><select data-setting="referenceTextEncoder" aria-labelledby="expression-referenceTextEncoder-label" ${disabled}>${options(['Automatic', ...nodeChoices(this.schema, 'CLIPLoader', 'clip_name')], p.referenceTextEncoder)}</select></label>
+        <label class="field"><span id="expression-referenceVae-label">Reference VAE</span><select data-setting="referenceVae" aria-labelledby="expression-referenceVae-label" ${disabled}>${options(['Automatic', ...nodeChoices(this.schema, 'VAELoader', 'vae_name')], p.referenceVae)}</select></label>
+        <label class="field" data-reference-weights><span id="expression-referenceAdapterModel-label">Reference adapter weights</span><select data-setting="referenceAdapterModel" aria-labelledby="expression-referenceAdapterModel-label" ${disabled}>${options(['Automatic', ...referenceWeightChoices(this.schema, p.engine)], p.referenceAdapterModel)}</select></label>
+        <a class="anima-install-link" data-reference-guide href="${referenceAdapters.find(item => item.id === p.engine)?.guide || referenceAdapters[0].guide}" target="_blank" rel="noopener noreferrer">Reference installation guide ↗</a>
+      </section>
+      <section class="anima-reference-controls" aria-label="Adapter controls">
+        <div data-reference-strength>${field('Reference influence', 'referenceStrength', 0, 10, .05)}</div>
+        <label class="field" data-reference-purpose><span id="expression-referencePurpose-label">Use reference for</span><select data-setting="referencePurpose" aria-labelledby="expression-referencePurpose-label" ${disabled}>${options(['keep the same subject', 'suggest the visual style', 'copy pose and layout', 'balanced'], p.referencePurpose)}</select></label>
+        <p class="helper-copy" data-reference-note></p>
       </section>
     </div>
     <div data-pipeline-part="img2img" ${p.engine === 'img2img' ? '' : 'hidden'}>${field('Redraw / creativity', 'denoise', 0, 1, .05)}</div>
@@ -556,14 +573,14 @@ export class ExpressionStudio {
         const adapter = ['ipadapter', 'hybrid'].includes(p.engine);
         const models = this.modelsForEngine(p.engine);
         if (!models.some(model => model.name === p.model)) p.model = models[0]?.name ?? '';
-        const usesAnima = p.engine === 'anima' || isAnimaModel(models.find(m=>m.name===p.model) ?? {name:p.model});
-        const visible: Record<string, boolean> = { checkpoint: p.engine !== 'liveportrait', portrait: p.engine === 'liveportrait', adapter, style: !usesAnima, 'style-toggle': !usesAnima, anima: p.engine === 'anima', img2img: p.engine === 'img2img', motion: ['liveportrait', 'hybrid'].includes(p.engine) };
+        const usesAnima = p.engine === 'anima' || p.engine === 'anima-ipadapter' || isAnimaModel(models.find(m=>m.name===p.model) ?? {name:p.model});
+        const visible: Record<string, boolean> = { checkpoint: p.engine !== 'liveportrait', portrait: p.engine === 'liveportrait', adapter, style: !usesAnima, 'style-toggle': !usesAnima, anima: p.engine === 'anima', reference: isReferenceMethod(p.engine), img2img: p.engine === 'img2img', motion: ['liveportrait', 'hybrid'].includes(p.engine) };
         root.querySelectorAll<HTMLElement>('[data-pipeline-part]').forEach(part => { part.hidden = !visible[part.dataset.pipelinePart!]; });
         const select = root.querySelector<HTMLSelectElement>('[data-setting="model"]');
         if (select) {
             select.innerHTML = models.map(model => `<option value="${esc(model.name)}" ${model.name === p.model ? 'selected' : ''}>${esc(model.title || model.name)}</option>`).join('') || '<option value="">No compatible checkpoint loaded</option>';
             const label = select.parentElement?.querySelector('span');
-            if (label) label.textContent = adapter ? 'SDXL / SD1.5 checkpoint' : p.engine === 'anima' ? 'Anima model' : 'Checkpoint';
+            if (label) label.textContent = adapter ? 'SDXL / SD1.5 checkpoint' : p.engine === 'anima' || p.engine === 'anima-ipadapter' ? 'Anima model' : isReferenceMethod(p.engine) ? 'Krea 2 model' : 'Checkpoint';
         }
         root.querySelectorAll<HTMLElement>('[data-card]').forEach(card => {
             const tile = p.tiles.find(item => item.id === card.dataset.card);
@@ -675,8 +692,14 @@ export class ExpressionStudio {
             this.project = normalizeSheet({ ...previous, [key]: value }); // Normalize numeric bounds without changing existing card identities.
             this.project.tiles = previous.tiles;
             this.persist();
+            if (key === 'engine' && previous.engine !== this.project.engine && isReferenceMethod(this.project.engine)) {
+                const method = referenceAdapters.find(item => item.id === this.project.engine)!;
+                this.project.referenceStrength = method.strength;
+                this.project.referenceAdapterModel = 'Automatic';
+                if ((previous.engine === 'anima' || previous.engine === 'anima-ipadapter') !== (method.family === 'anima')) this.project.referenceTextEncoder = 'Automatic';
+            }
             if (key === 'engine' || key === 'model') this.syncPipelineControls();
-            if (key === 'engine' || key === 'model' || key.startsWith('anima')) this.syncSetupFeedback();
+            if (key === 'engine' || key === 'model' || key.startsWith('anima') || key.startsWith('reference')) this.syncSetupFeedback();
             if (key === 'columns')
                 this.host?.querySelector<HTMLElement>('.expression-grid')?.style.setProperty('--expression-columns', String(Math.min(this.project.columns, 4)));
             if (key === 'name')
@@ -909,13 +932,13 @@ export class ExpressionStudio {
                 const tile = this.project.tiles.find(t => t.enabled);
                 if (!tile)
                     throw new Error('Select an expression first.');
-                if (!['ipadapter', 'anima', 'liveportrait'].includes(this.project.engine))
-                    throw new Error('Workflow export supports IPAdapter, Anima Ref Adapter or LivePortrait; choose a single-pass method.');
-                const workflow = this.project.engine === 'anima' ? this.animaGraph(this.project, tile) : this.project.engine === 'liveportrait' ? livePortraitWorkflow(this.project.reference, tile.motion, this.schema) : ipAdapterWorkflow(this.project, tile, this.schema);
+                if (!['ipadapter', 'anima', 'liveportrait'].includes(this.project.engine) && !isReferenceMethod(this.project.engine))
+                    throw new Error('Workflow export supports reference adapters or LivePortrait; choose a single-pass method.');
+                const workflow = isReferenceMethod(this.project.engine) ? this.referenceGraph(this.project, tile) : this.project.engine === 'anima' ? this.animaGraph(this.project, tile) : this.project.engine === 'liveportrait' ? livePortraitWorkflow(this.project.reference, tile.motion, this.schema) : ipAdapterWorkflow(this.project, tile, this.schema);
                 download(new Blob([JSON.stringify(workflow, null, 2)], { type: 'application/json' }), `${slug(this.project.name)}-${slug(tile.name)}-api.json`);
                 return;
             }
-            if (command === 'probe' || command === 'probe-anima') {
+            if (command === 'probe' || command === 'probe-anima' || command === 'probe-reference') {
                 if (this.setupBusy) return;
                 await this.probe();
                 if (command === 'probe-anima') {
@@ -1124,6 +1147,7 @@ export class ExpressionStudio {
     private syncSetupFeedback(): void {
         const root = this.host;
         if (!root) return;
+        this.syncReferenceFeedback();
         const report = root.querySelector<HTMLElement>('[data-anima-report]');
         if (report) {
             const result = this.animaSetupReport();
@@ -1158,6 +1182,10 @@ export class ExpressionStudio {
             this.setupError = '';
             this.setup = [
                 ['Anima Ref Adapter', Boolean(schema.AnimaRefAdapter)],
+                ['Anima IP-Adapter', Boolean(schema.AnimaIPAdapterLoader && schema.AnimaIPAdapterApply)],
+                ['Krea Identity Edit', Boolean(schema.Krea2EditModelPatch && schema.Krea2EditGroundedEncode)],
+                ['Krea ReID', Boolean(schema.Krea2OstrisEditModelPatch && schema.TextEncodeKrea2OstrisEdit)],
+                ['Krea Reference V11', Boolean(schema.KGKrea2ImageGuideCardV11 && schema.KGTextEncodeKreaImageReferencesV11)],
                 ['IPAdapter loader', Boolean(schema.IPAdapterUnifiedLoader)],
                 ['ExpressionEditor', Boolean(schema.ExpressionEditor)],
                 ['Swarm image bridge', Boolean(schema.SwarmLoadImageB64 && schema.SwarmSaveImageWS)],
@@ -1173,6 +1201,64 @@ export class ExpressionStudio {
         });
         return this.probeRequest;
     }
+    private referenceGraph(project: SheetProject, tile: ExpressionTile, loras?: ExpressionLora[]) {
+        if (this.setupError) throw new Error(this.setupError);
+        return referenceWorkflow(project, tile, this.schema, loras, this.bridge.models().find(model => model.name === project.model));
+    }
+    private syncReferenceFeedback(): void {
+        const root = this.host;
+        const p = this.project;
+        if (!root || !isReferenceMethod(p.engine)) return;
+        const method = referenceAdapters.find(item => item.id === p.engine)!;
+        const title = root.querySelector('[data-reference-method-label]');
+        if (title) title.textContent = method.label;
+        const guide = root.querySelector<HTMLAnchorElement>('[data-reference-guide]');
+        if (guide) guide.href = method.guide;
+        const weights = root.querySelector<HTMLElement>('[data-reference-weights]');
+        if (weights) weights.hidden = p.engine === 'krea-reference';
+        const strength = root.querySelector<HTMLElement>('[data-reference-strength]');
+        if (strength) strength.hidden = p.engine === 'krea-reid';
+        const purpose = root.querySelector<HTMLElement>('[data-reference-purpose]');
+        if (purpose) purpose.hidden = p.engine !== 'krea-reference';
+        const notes = {
+            'anima-ipadapter': 'Requires Anima IP weights and SigLIP2. Loader auto_download is off; install SigLIP2 per the guide. Influence starts at 0.65; other adapter controls use the installed node defaults.',
+            'krea-identity': 'V2 identity weights only. Uses grounded positive and negative prompts, pixel-space fitting, and a reference beside the output for restaging. Turbo starting point: 8 steps, CFG 1, Euler/simple.',
+            'krea-reid': 'Uses one prepared portrait, adapter strength 1 and reference K/V caching. Rendering is fixed to 8 steps, CFG 1, Euler/simple. Crop around the face to reduce outfit and pose carryover.',
+            'krea-reference': 'One V11 guide card. No extra adapter weights. Start at 0.2 influence. Purpose choices come from the installed node; this does not guarantee identity likeness.',
+        };
+        const note = root.querySelector('[data-reference-note]');
+        if (note) note.textContent = notes[p.engine];
+        const input = root.querySelector<HTMLInputElement>('[data-setting="referenceStrength"]');
+        if (input) { input.max = String(method.max); if (document.activeElement !== input) input.value = String(p.referenceStrength); }
+        const assets: Array<[keyof SheetProject, string[]]> = [
+            ['referenceTextEncoder', nodeChoices(this.schema, 'CLIPLoader', 'clip_name')],
+            ['referenceVae', nodeChoices(this.schema, 'VAELoader', 'vae_name')],
+            ['referenceAdapterModel', referenceWeightChoices(this.schema, p.engine)],
+            ['referencePurpose', nodeChoices(this.schema, 'KGKrea2ImageGuideCardV11', 'Use image for')],
+        ];
+        for (const [key, choices] of assets) {
+            const select = root.querySelector<HTMLSelectElement>(`[data-setting="${key}"]`);
+            if (!select) continue;
+            const values = [...new Set([String(p[key]), ...(key === 'referencePurpose' ? [] : ['Automatic']), ...choices])].filter(Boolean);
+            select.replaceChildren(...values.map(value => new Option(value, value, false, value === p[key])));
+        }
+        const button = root.querySelector<HTMLButtonElement>('[data-command="probe-reference"]');
+        if (button) button.disabled = this.setupBusy || this.running;
+        const report = root.querySelector<HTMLElement>('[data-reference-report]');
+        if (!report) return;
+        let state = this.setupBusy ? 'checking' : this.setupError ? 'error' : 'idle';
+        let message = this.setupBusy ? 'Reading the connected ComfyUI inventory…' : this.setupError || 'Check the required nodes and installed model files.';
+        if (this.setupChecked && !this.setupBusy && !this.setupError) {
+            try {
+                // A setup check validates the graph without submitting pixels or
+                // requiring a portrait. Rendering validates the actual source.
+                this.referenceGraph({ ...p, useLoras: false, reference: p.reference || 'data:image/png;base64,AA==' }, p.tiles[0] ?? expressionTiles(1)[0]!);
+                state = 'ready'; message = 'Required nodes, ports and files are listed. Model loading and inference have not been tested.';
+            } catch (error) { state = 'error'; message = error instanceof Error ? error.message : String(error); }
+        }
+        report.dataset.state = state;
+        report.textContent = message;
+    }
     private animaGraph(project: SheetProject, tile: ExpressionTile, loras?: ExpressionLora[]) {
         if (this.setupError) throw new Error(this.setupError);
         return animaWorkflow(project, tile, this.schema, loras, this.bridge.models().find(model => model.name === project.model));
@@ -1181,13 +1267,17 @@ export class ExpressionStudio {
         const request = expressionRequest(snapshot, tile, this.bridge.params(), this.bridge.models().find(model => model.name === snapshot.model));
         const hasProcessing = pendingStages('completed', 'generate', snapshot.refine, snapshot.backgroundRemoval).some(next => this.availableStages().includes(next));
         tagStudioRequest(request, hasProcessing || snapshot.engine === 'hybrid' ? 'expression_draft' : 'expression_final', this.bridge.provenance?.(tile.path));
+        if (isReferenceMethod(snapshot.engine)) {
+            request.comfyworkflowraw = JSON.stringify(this.referenceGraph(snapshot, tile, loras));
+            if (snapshot.engine === 'krea-reid') Object.assign(request, { steps: 8, cfgscale: 1, sampler: 'euler', scheduler: 'simple' });
+        }
         if (snapshot.engine === 'anima')
             request.comfyworkflowraw = JSON.stringify(this.animaGraph(snapshot, tile, loras));
         if (snapshot.engine === 'liveportrait')
             request.comfyworkflowraw = JSON.stringify(livePortraitWorkflow(snapshot.reference, tile.motion, this.schema));
         if (transient || (snapshot.autoDeleteDrafts && snapshot.engine === 'hybrid')) request.donotsave = true;
         const preview = (image: string) => this.updatePreview(image);
-        const output = await this.bridge.generate(request, loras, fraction => this.updateProgress(snapshot.engine === 'hybrid' ? fraction / 2 : fraction), undefined, preview, signal);
+        const output = await this.bridge.generate(request, isReferenceMethod(snapshot.engine) ? [] : loras, fraction => this.updateProgress(snapshot.engine === 'hybrid' ? fraction / 2 : fraction), undefined, preview, signal);
         signal.throwIfAborted();
         if (snapshot.engine !== 'hybrid') return output;
         preview(output.image);
@@ -1251,7 +1341,11 @@ export class ExpressionStudio {
             const loras = required.has('generate') && snapshot.useLoras && snapshot.engine !== 'liveportrait'
                 ? this.bridge.captureLoras(snapshot.model, snapshot.savedIdentityLoras) : [];
             if (required.has('generate') && !this.stopped) {
-                if (['anima', 'liveportrait', 'ipadapter', 'hybrid'].includes(snapshot.engine)) await this.probe();
+                if (['anima', 'liveportrait', 'ipadapter', 'hybrid'].includes(snapshot.engine) || isReferenceMethod(snapshot.engine)) await this.probe();
+                if (isReferenceMethod(snapshot.engine)) {
+                    const first = queue.find(item => item.stages[0] === 'generate')!;
+                    this.referenceGraph(snapshot, first.tile, loras);
+                }
                 if (snapshot.engine === 'anima') {
                     const first = queue.find(item => item.stages[0] === 'generate')!;
                     this.animaGraph(snapshot, first.tile, loras);
