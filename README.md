@@ -3,10 +3,6 @@
 **Swarm Studio** is a standalone PWA + Tauri creative client for **SwarmUI**.
 It gives you a cleaner day-to-day workspace for generating, browsing, inspecting, editing, organizing, and refining images without replacing SwarmUI as the backend.
 
-> The screenshots below use curated mock data and sample outputs so the README shows the app in a realistic state instead of empty placeholder cards.
-
-![Showcase gallery](docs/images/readme/output-gallery.png)
-
 ## Why use it?
 
 Swarm Studio is built for the parts of image workflows that tend to get messy fast:
